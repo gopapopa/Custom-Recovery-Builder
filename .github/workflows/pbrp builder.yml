@@ -14,6 +14,11 @@ on:
         required: true
         type: boolean
         default: false
+      SKIP_NON_AB_DEVICE:
+        description: 'Do not download non_ab_device.mk (writes an empty placeholder instead)'
+        required: true
+        type: boolean
+        default: false
       MANIFEST_BRANCH:
         description: 'Manifest branch (version)'
         required: true
@@ -120,6 +125,7 @@ jobs:
       KERNEL_PATH: ${{ inputs.KERNEL_PATH }}
       ENABLE_SCCACHE: ${{ inputs.ENABLE_SCCACHE }}
       IS_AB_DEVICE: ${{ inputs.IS_AB_DEVICE }}
+      SKIP_NON_AB_DEVICE: ${{ inputs.SKIP_NON_AB_DEVICE }}
       EXTRA_BUILD_FLAGS: ${{ inputs.EXTRA_BUILD_FLAGS }}
       BUILD_TARGET: ${{ inputs.BUILD_TARGET }}
       SRC_DIR: ${{ github.workspace }}/android-recovery
@@ -183,6 +189,10 @@ jobs:
           shrp) MANIFEST=https://github.com/SHRP/manifest.git; BRANCH=v3_$MANIFEST_BRANCH ;;
           *) echo "::error::unknown RECOVERY=$RECOVERY"; exit 1 ;;
         esac
+        # TWRP называет ветку для Android 11 как twrp-11 (не twrp-11.0): если нужной нет, берём twrp-<major>
+        if [ "$RECOVERY" = twrp ] && ! git ls-remote --exit-code --heads "$MANIFEST" "$BRANCH" > /dev/null 2>&1; then
+          BRANCH="twrp-${MANIFEST_BRANCH%%.*}"
+        fi
         # проверяем ветку заранее: раньше SHRP молча собирал v3_11.0 при любом выборе версии
         git ls-remote --exit-code --heads "$MANIFEST" "$BRANCH" > /dev/null \
           || { echo "::error::ветка $BRANCH не найдена в $MANIFEST (или нет доступа к репозиторию)"; exit 1; }
@@ -209,25 +219,22 @@ jobs:
         F="$SRC_DIR/build/make/target/product/non_ab_device.mk"
         [ -s "$F" ] && exit 0
         mkdir -p "$(dirname "$F")"
-        # ветки LineageOS по версии Android: сначала подходящая, потом более старые (для Android 12 не брать файл из 14)
-        case "$ANDROID_VERSION" in
-          16) BR="lineage-23.0 lineage-22.2 lineage-22.1" ;;
-          15) BR="lineage-22.2 lineage-22.1 lineage-21.0" ;;
-          14) BR="lineage-21.0 lineage-20.0 lineage-19.1" ;;
-          13) BR="lineage-20.0 lineage-19.1 lineage-18.1" ;;
-          12) BR="lineage-19.1 lineage-18.1 lineage-17.1" ;;
-          11) BR="lineage-18.1 lineage-17.1 lineage-16.0" ;;
-          10) BR="lineage-17.1 lineage-16.0 lineage-15.1" ;;
-          *)  BR="lineage-16.0 lineage-15.1 lineage-14.1" ;;
-        esac
-        for b in $BR; do
+        if [ "$SKIP_NON_AB_DEVICE" = true ]; then
+          # загрузку пропускаем; заглушка нужна только если какой-то makefile всё же ссылается на файл
+          echo "# placeholder: non_ab_device.mk skipped by builder" > "$F"
+          echo "::warning::non_ab_device.mk не скачан (SKIP_NON_AB_DEVICE), записана пустая заглушка"
+          exit 0
+        fi
+        # в старых ветках LineageOS (19.1 и ниже) этого файла нет: там 404, поэтому порядок от новых веток к старым
+        for b in lineage-21.0 lineage-20.0 lineage-19.1 lineage-18.1; do
           if curl -fsSL "https://raw.githubusercontent.com/LineageOS/android_build/$b/target/product/non_ab_device.mk" -o "$F" \
              && grep -q PRODUCT_PACKAGES "$F"; then
             echo "[ok] non_ab_device.mk from $b"
             exit 0
           fi
+          echo "[miss] $b"
         done
-        echo "::error::could not fetch non_ab_device.mk"
+        echo "::error::could not fetch non_ab_device.mk (tried lineage-21.0 .. lineage-18.1)"
         exit 1
 
     - name: Get device tree
