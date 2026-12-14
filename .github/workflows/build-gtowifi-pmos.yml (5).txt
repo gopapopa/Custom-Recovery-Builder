@@ -1,0 +1,238 @@
+name: Build postmarketOS for gtowifi (Mainline)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ui:
+        description: 'Графическая оболочка postmarketOS'
+        required: true
+        type: choice
+        options:
+          - phosh
+          - plasma-mobile
+          - sxmo-de-sway
+          - console
+          - none
+        default: 'phosh'
+      release_tag:
+        description: 'Тег релиза (если пусто — создастся автоматически)'
+        required: false
+        default: ''
+
+jobs:
+  build-images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    env:
+      VENDOR: samsung
+      CODENAME: gtowifi-mainline
+      ARCH: aarch64
+      KERNEL_REPO: https://github.com/yarons/linux_msm89x7
+      KERNEL_BRANCH: gtowifi/android-7.2.8-r21
+      DEVICE_TREE_REPO: https://github.com/yarons/gtowifi_lineageos
+      DEVICE_TREE_BRANCH: lineage-23.2
+      PMB_WORK: ${{ github.workspace }}/pmb_work
+      PMAPORTS_DIR: ${{ github.workspace }}/pmaports
+      PMB_CFG: ${{ github.workspace }}/pmbootstrap_v3.cfg
+      EXPORT_LINKS: ${{ github.workspace }}/export_links
+      EXPORT_DIR: ${{ github.workspace }}/out_images
+
+    steps:
+      - name: Install host dependencies and pmbootstrap in venv
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git openssl multipath-tools util-linux python3-venv android-sdk-libsparse-utils
+          python3 -m venv "${{ github.workspace }}/pmb-venv"
+          "${{ github.workspace }}/pmb-venv/bin/pip" install --upgrade pip pmbootstrap
+          echo "${{ github.workspace }}/pmb-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Clone pmaports and yarons/gtowifi_lineageos
+        run: |
+          git clone --depth=1 https://gitlab.postmarketos.org/postmarketOS/pmaports.git "$PMAPORTS_DIR"
+          git clone --depth=1 -b "$DEVICE_TREE_BRANCH" "$DEVICE_TREE_REPO" "${{ github.workspace }}/gtowifi_lineageos"
+
+      - name: Create linux-samsung-gtowifi-mainline package
+        run: |
+          KPKG="linux-${VENDOR}-${CODENAME}"
+          KDIR="$PMAPORTS_DIR/device/testing/$KPKG"
+          mkdir -p "$KDIR"
+
+          cp "${{ github.workspace }}/gtowifi_lineageos/kconfigs/config-postmarketos-qcom-msm89x7.aarch64" \
+             "$KDIR/config-${VENDOR}-${CODENAME}.${ARCH}"
+
+          cat << 'EOF' > "$KDIR/APKBUILD"
+          pkgname=linux-samsung-gtowifi-mainline
+          pkgver=7.2.8
+          pkgrel=0
+          pkgdesc="Mainline Linux kernel for Samsung Galaxy Tab A 8.0 2019 (gtowifi)"
+          arch="aarch64"
+          _carch="arm64"
+          url="https://github.com/yarons/linux_msm89x7"
+          license="GPL-2.0-only"
+          options="!strip !check !tracedeps pmb:cross-native"
+          makedepends="
+          	bash
+          	bc
+          	bison
+          	devicepkg-dev
+          	elfutils-dev
+          	findutils
+          	flex
+          	gmp-dev
+          	mpc1-dev
+          	mpfr-dev
+          	openssl-dev
+          	perl
+          	python3
+          	xz
+          "
+          source="
+          	$pkgname-$pkgver.tar.gz::https://github.com/yarons/linux_msm89x7/archive/refs/heads/gtowifi/android-7.2.8-r21.tar.gz
+          	config-samsung-gtowifi-mainline.aarch64
+          "
+          builddir="$srcdir/linux_msm89x7-gtowifi-android-7.2.8-r21"
+
+          prepare() {
+          	default_prepare
+          	cp "$srcdir/config-samsung-gtowifi-mainline.aarch64" .config
+          	make ARCH="$_carch" HOSTCC=gcc olddefconfig
+          }
+
+          build() {
+          	unset LDFLAGS
+          	make ARCH="$_carch" \
+          		HOSTCC=gcc \
+          		CROSS_COMPILE="${CROSS_COMPILE:-aarch64-alpine-linux-musl-}" \
+          		KBUILD_BUILD_VERSION="$((pkgrel + 1))-postmarketOS" \
+          		Image.gz dtbs modules -j"$(nproc)"
+          }
+
+          package() {
+          	install -Dm644 arch/arm64/boot/Image.gz "$pkgdir/boot/vmlinuz"
+          	make ARCH="$_carch" \
+          		INSTALL_MOD_PATH="$pkgdir" \
+          		INSTALL_DTBS_PATH="$pkgdir/boot/dtbs" \
+          		modules_install dtbs_install
+          }
+          EOF
+
+      - name: Create device-samsung-gtowifi-mainline package
+        run: |
+          DPKG="device-${VENDOR}-${CODENAME}"
+          DDIR="$PMAPORTS_DIR/device/testing/$DPKG"
+          mkdir -p "$DDIR"
+
+          cat << 'EOF' > "$DDIR/deviceinfo"
+          deviceinfo_format_version="0"
+          deviceinfo_name="Samsung Galaxy Tab A 8.0 (2019) Mainline"
+          deviceinfo_manufacturer="Samsung"
+          deviceinfo_codename="samsung-gtowifi-mainline"
+          deviceinfo_arch="aarch64"
+          deviceinfo_chassis="tablet"
+          deviceinfo_keyboard="false"
+          deviceinfo_external_storage="true"
+          deviceinfo_gpu_accelerated="true"
+          deviceinfo_dtb="qcom/sdm429-samsung-gtowifi"
+          deviceinfo_append_dtb="true"
+          deviceinfo_kernel_cmdline="console=tty0 earlycon rootwait"
+          deviceinfo_generate_bootimg="true"
+          deviceinfo_header_version="0"
+          deviceinfo_bootimg_qcdt="false"
+          deviceinfo_flash_method="fastboot"
+          deviceinfo_flash_pagesize="2048"
+          deviceinfo_flash_offset_kernel="0x00008000"
+          deviceinfo_flash_offset_ramdisk="0x01000000"
+          deviceinfo_flash_offset_tags="0x00000100"
+          deviceinfo_flash_offset_base="0x80000000"
+          EOF
+
+          cat << 'EOF' > "$DDIR/APKBUILD"
+          pkgname=device-samsung-gtowifi-mainline
+          pkgdesc="Samsung Galaxy Tab A 8.0 (2019) Wi-Fi (Mainline)"
+          pkgver=0.1
+          pkgrel=0
+          url="https://postmarketos.org"
+          license="MIT"
+          arch="aarch64"
+          options="!check !archcheck"
+          depends="
+          	linux-samsung-gtowifi-mainline
+          	linux-firmware-qcom
+          	mesa-dri-gallium
+          	mkbootimg
+          	postmarketos-base
+          "
+          makedepends="devicepkg-dev"
+          source="deviceinfo"
+
+          build() {
+          	devicepkg_build $startdir $pkgname
+          }
+
+          package() {
+          	devicepkg_package $startdir $pkgname
+          }
+          EOF
+
+      - name: Configure pmbootstrap (non-interactive)
+        run: |
+          mkdir -p "$PMB_WORK"
+          cat << EOF > "$PMB_CFG"
+          [pmbootstrap]
+          aports = $PMAPORTS_DIR
+          work = $PMB_WORK
+          user = user
+          device = ${VENDOR}-${CODENAME}
+          ui = ${{ github.event.inputs.ui }}
+          jobs = $(nproc)
+          build_default_device_arch = True
+          EOF
+
+      - name: Checksum and build kernel + device packages
+        run: |
+          KPKG="linux-${VENDOR}-${CODENAME}"
+          DPKG="device-${VENDOR}-${CODENAME}"
+
+          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$KPKG"
+          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout build --arch="$ARCH" "$KPKG"
+
+          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$DPKG"
+          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout build --arch="$ARCH" "$DPKG"
+
+      - name: Build split rootfs and export boot.img + system.img
+        run: |
+          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout install --no-fde --split
+          mkdir -p "$EXPORT_LINKS" "$EXPORT_DIR"
+          pmbootstrap -c "$PMB_CFG" -y export "$EXPORT_LINKS"
+
+          cp -L "$EXPORT_LINKS/boot.img" "$EXPORT_DIR/boot.img"
+
+          ROOTFS_LINK="$(find "$EXPORT_LINKS" -maxdepth 1 -name "*${CODENAME}*-root.img" | head -n 1)"
+          if [ -z "$ROOTFS_LINK" ]; then
+            ROOTFS_LINK="$EXPORT_LINKS/${VENDOR}-${CODENAME}.img"
+          fi
+          test -e "$ROOTFS_LINK"
+
+          ROOTFS_REAL="$(readlink -f "$ROOTFS_LINK")"
+          img2simg "$ROOTFS_REAL" "$EXPORT_DIR/system.img"
+          ls -lh "$EXPORT_DIR"
+
+      - name: Upload boot.img and system.img as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pmos-gtowifi-mainline-${{ github.event.inputs.ui }}
+          path: |
+            ${{ env.EXPORT_DIR }}/boot.img
+            ${{ env.EXPORT_DIR }}/system.img
+
+      - name: Create GitHub Release with boot.img and system.img
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || format('pmos-gtowifi-{0}-r{1}', github.event.inputs.ui, github.run_number) }}
+          name: postmarketOS gtowifi (${{ github.event.inputs.ui }}) #${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            ${{ env.EXPORT_DIR }}/boot.img
+            ${{ env.EXPORT_DIR }}/system.img
