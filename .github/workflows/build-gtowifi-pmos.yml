@@ -197,6 +197,7 @@ jobs:
           jobs = $(nproc)
           build_default_device_arch = True
           EOF
+          pmbootstrap -c "$PMB_CFG" -y init
 
       - name: Checksum and build kernel + device packages
         run: |
