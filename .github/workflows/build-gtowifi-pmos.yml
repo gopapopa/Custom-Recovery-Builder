@@ -187,7 +187,6 @@ jobs:
 
       - name: Configure pmbootstrap (non-interactive)
         run: |
-          mkdir -p "$PMB_WORK"
           cat << EOF > "$PMB_CFG"
           [pmbootstrap]
           aports = $PMAPORTS_DIR
