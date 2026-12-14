@@ -50,7 +50,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git openssl multipath-tools util-linux python3-venv android-sdk-libsparse-utils
           python3 -m venv "${{ github.workspace }}/pmb-venv"
-          "${{ github.workspace }}/pmb-venv/bin/pip" install --upgrade pip pmbootstrap
+          "${{ github.workspace }}/pmb-venv/bin/pip" install --upgrade pip
+          "${{ github.workspace }}/pmb-venv/bin/pip" install "git+https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git"
           echo "${{ github.workspace }}/pmb-venv/bin" >> "$GITHUB_PATH"
 
       - name: Clone pmaports and yarons/gtowifi_lineageos
