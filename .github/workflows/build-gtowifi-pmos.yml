@@ -115,6 +115,7 @@ jobs:
           pkgdesc="Mainline Linux kernel for Samsung Galaxy Tab A 8.0 2019 (gtowifi)"
           arch="aarch64"
           _carch="arm64"
+          _flavor="${pkgname#linux-}"
           url="https://github.com/yarons/linux_msm89x7"
           license="GPL-2.0-only"
           options="!strip !check !tracedeps pmb:cross-native"
@@ -156,7 +157,10 @@ jobs:
           }
 
           package() {
-          	install -Dm644 arch/arm64/boot/Image.gz "$pkgdir/boot/vmlinuz"
+            install -Dm644 include/config/kernel.release \
+              "$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+            install -Dm644 arch/arm64/boot/Image.gz \
+              "$pkgdir/boot/vmlinuz-$_flavor"
           	make ARCH="$_carch" \
           		INSTALL_MOD_PATH="$pkgdir" \
           		INSTALL_DTBS_PATH="$pkgdir/boot/dtbs" \
