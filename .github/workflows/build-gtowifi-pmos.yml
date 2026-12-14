@@ -268,7 +268,8 @@ jobs:
 
       - name: Build split rootfs and export boot.img + system.img
         run: |
-          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout install --no-fde --split
+          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout install \
+            --no-fde --split --password "gtowifi-${GITHUB_RUN_ID}"
           mkdir -p "$EXPORT_LINKS" "$EXPORT_DIR"
           pmbootstrap -c "$PMB_CFG" -y export "$EXPORT_LINKS"
 
