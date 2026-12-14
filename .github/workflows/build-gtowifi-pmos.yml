@@ -40,6 +40,11 @@ jobs:
       EXPORT_DIR: ${{ github.workspace }}/out_images
 
     steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
       - name: Install host dependencies and pmbootstrap in venv
         run: |
           sudo apt-get update
