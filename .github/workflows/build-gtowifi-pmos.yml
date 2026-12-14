@@ -69,9 +69,8 @@ jobs:
           git clone --depth=1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "${RUNNER_TEMP}/kernel-src"
           sed -i '/HOSTCFLAGS_sign-file.o += -I$(srctree)\/tools\/include\/uapi\//a HOSTCFLAGS_sign-file.o += -I$(srctree)/include/uapi/' \
             "${RUNNER_TEMP}/kernel-src/scripts/Makefile"
-          git -C "${RUNNER_TEMP}/kernel-src" archive --format=tar.gz \
-            --prefix="linux_msm89x7-gtowifi-android-7.2.8-r21/" HEAD \
-            > "$KDIR/$KPKG-7.2.8.tar.gz"
+          tar -czf "$KDIR/$KPKG-7.2.8.tar.gz" --exclude=.git \
+            -C "$RUNNER_TEMP" kernel-src
 
           cp "${{ github.workspace }}/gtowifi_lineageos/kconfigs/config-postmarketos-qcom-msm89x7.aarch64" \
              "$KDIR/config-${VENDOR}-${CODENAME}.${ARCH}"
@@ -106,7 +105,7 @@ jobs:
             $pkgname-$pkgver.tar.gz
             config-samsung-gtowifi-mainline.aarch64
           "
-          builddir="$srcdir/linux_msm89x7-gtowifi-android-7.2.8-r21"
+          builddir="$srcdir/kernel-src"
 
           prepare() {
           	default_prepare
