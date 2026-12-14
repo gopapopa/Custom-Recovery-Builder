@@ -50,14 +50,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git openssl multipath-tools util-linux python3-venv android-sdk-libsparse-utils
           python3 -m venv "${{ github.workspace }}/pmb-venv"
-          git clone --depth=1 https://github.com/tungel/pmbootstrap.git "${{ github.workspace }}/pmbootstrap-src"
+          git clone --depth=1 https://github.com/michaelmcallister/pmbootstrap.git "${{ github.workspace }}/pmbootstrap-src"
           "${{ github.workspace }}/pmb-venv/bin/pip" install --upgrade pip
           "${{ github.workspace }}/pmb-venv/bin/pip" install "${{ github.workspace }}/pmbootstrap-src"
           echo "${{ github.workspace }}/pmb-venv/bin" >> "$GITHUB_PATH"
 
       - name: Clone pmaports and yarons/gtowifi_lineageos
         run: |
-          git clone --depth=1 https://gitlab.com/postmarketOS/pmaports.git "$PMAPORTS_DIR"
+          git clone --depth=1 https://gitlab.postmarketos.org/postmarketOS/pmaports.git "$PMAPORTS_DIR"
           git clone --depth=1 -b "$DEVICE_TREE_BRANCH" "$DEVICE_TREE_REPO" "${{ github.workspace }}/gtowifi_lineageos"
 
       - name: Create linux-samsung-gtowifi-mainline package
