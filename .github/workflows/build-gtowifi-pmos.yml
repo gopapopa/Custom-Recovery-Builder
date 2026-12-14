@@ -196,7 +196,8 @@ jobs:
           build_default_device_arch = True
           mirror = http://mirror.postmarketos.org/postmarketos/
           EOF
-          printf '\n\n\n\n\n\n\n\n\n\ndefault\nn\nn\nn\n' | pmbootstrap -c "$PMB_CFG" -y init
+          mkdir -p "$PMB_WORK/cache_git"
+          echo "8" > "$PMB_WORK/version"
 
       - name: Checksum and build kernel + device packages
         run: |
