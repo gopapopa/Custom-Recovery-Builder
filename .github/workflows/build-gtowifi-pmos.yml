@@ -250,17 +250,38 @@ jobs:
           update_checksums() {
             local package="$1"
             local chroot_apkbuild="$PMB_WORK/chroot_native/home/pmos/build/APKBUILD"
+            local checksum_log
+            checksum_log="$(mktemp)"
 
-            if pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$package"; then
+            if pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$package" >"$checksum_log" 2>&1; then
+              cat "$checksum_log"
+              rm -f "$checksum_log"
               return 0
             fi
 
-            if sudo test -f "$chroot_apkbuild" && sudo grep -q '^sha512sums=' "$chroot_apkbuild"; then
-              echo "pmbootstrap generated checksums but could not copy APKBUILD back; installing it with sudo."
-              sudo install -m 644 "$chroot_apkbuild" "$PMAPORTS_DIR/device/testing/$package/APKBUILD"
+            if ! grep -Fq -- "cp: cannot open '$chroot_apkbuild' for reading: Permission denied" "$checksum_log"; then
+              echo "pmbootstrap checksum failed outside the expected APKBUILD permission issue." >&2
+              cat "$checksum_log" >&2
+              rm -f "$checksum_log"
+              return 1
+            fi
+
+            if ! sudo test -f "$chroot_apkbuild" || ! sudo grep -q '^sha512sums=' "$chroot_apkbuild"; then
+              echo "Expected APKBUILD permission issue occurred, but generated checksums are unavailable for fallback." >&2
+              cat "$checksum_log" >&2
+              rm -f "$checksum_log"
+              return 1
+            fi
+
+            echo "pmbootstrap generated checksums but could not copy APKBUILD back due to host permissions; installing it with sudo."
+            if sudo install -m 644 "$chroot_apkbuild" "$PMAPORTS_DIR/device/testing/$package/APKBUILD"; then
+              rm -f "$checksum_log"
               return 0
             fi
 
+            echo "Failed to install generated APKBUILD; pmbootstrap output follows." >&2
+            cat "$checksum_log" >&2
+            rm -f "$checksum_log"
             return 1
           }
 
