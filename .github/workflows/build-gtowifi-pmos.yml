@@ -66,6 +66,11 @@ jobs:
           KDIR="$PMAPORTS_DIR/device/testing/$KPKG"
           mkdir -p "$KDIR"
 
+          git clone --depth=1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "${RUNNER_TEMP}/kernel-src"
+          git -C "${RUNNER_TEMP}/kernel-src" archive --format=tar.gz \
+            --prefix="linux_msm89x7-gtowifi-android-7.2.8-r21/" HEAD \
+            > "$KDIR/$KPKG-7.2.8.tar.gz"
+
           cp "${{ github.workspace }}/gtowifi_lineageos/kconfigs/config-postmarketos-qcom-msm89x7.aarch64" \
              "$KDIR/config-${VENDOR}-${CODENAME}.${ARCH}"
 
@@ -96,8 +101,8 @@ jobs:
           	xz
           "
           source="
-          	$pkgname-$pkgver.tar.gz::https://github.com/yarons/linux_msm89x7/archive/refs/heads/gtowifi/android-7.2.8-r21.tar.gz
-          	config-samsung-gtowifi-mainline.aarch64
+            $pkgname-$pkgver.tar.gz
+            config-samsung-gtowifi-mainline.aarch64
           "
           builddir="$srcdir/linux_msm89x7-gtowifi-android-7.2.8-r21"
 
