@@ -69,6 +69,39 @@ jobs:
           git clone --depth=1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "${RUNNER_TEMP}/kernel-src"
           sed -i '/HOSTCFLAGS_sign-file.o += -I$(srctree)\/tools\/include\/uapi\//a HOSTCFLAGS_sign-file.o += -I$(srctree)/include/uapi/' \
             "${RUNNER_TEMP}/kernel-src/scripts/Makefile"
+          python3 - "${RUNNER_TEMP}/kernel-src/drivers/gpu/drm/panel/panel-huawei-agassi.c" <<'PY'
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          old = (
+              "\tctx = devm_kzalloc(dev, sizeof(*ctx), GFP_KERNEL);\n"
+              "\tif (!ctx)\n"
+              "\t\treturn -ENOMEM;\n\n"
+              "\tctx->dsi = dsi;\n"
+              "\tmipi_dsi_set_drvdata(dsi, ctx);"
+          )
+          new = (
+              "\tctx = devm_drm_panel_alloc(dev, struct huawei_agassi_panel, panel,\n"
+              "\t\t\t\t   &huawei_agassi_panel_panel_funcs,\n"
+              "\t\t\t\t   DRM_MODE_CONNECTOR_DSI);\n"
+              "\tif (IS_ERR(ctx))\n"
+              "\t\treturn PTR_ERR(ctx);\n\n"
+              "\tctx->dsi = dsi;\n"
+              "\tmipi_dsi_set_drvdata(dsi, ctx);"
+          )
+          if old not in source:
+              raise SystemExit("Expected Huawei Agassi panel allocation block was not found")
+          source = source.replace(old, new, 1)
+          old_init = (
+              "\tdrm_panel_init(&ctx->panel, dev, &huawei_agassi_panel_panel_funcs,\n"
+              "\t\t       DRM_MODE_CONNECTOR_DSI);\n"
+          )
+          if old_init not in source:
+              raise SystemExit("Expected Huawei Agassi drm_panel_init call was not found")
+          path.write_text(source.replace(old_init, "", 1))
+          PY
           tar -czf "$KDIR/$KPKG-7.2.8.tar.gz" --exclude=.git \
             -C "$RUNNER_TEMP" kernel-src
 
