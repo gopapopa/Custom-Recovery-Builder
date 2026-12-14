@@ -209,10 +209,27 @@ jobs:
           KPKG="linux-${VENDOR}-${CODENAME}"
           DPKG="device-${VENDOR}-${CODENAME}"
 
-          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$KPKG"
+          update_checksums() {
+            local package="$1"
+            local chroot_apkbuild="$PMB_WORK/chroot_native/home/pmos/build/APKBUILD"
+
+            if pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$package"; then
+              return 0
+            fi
+
+            if sudo test -f "$chroot_apkbuild" && sudo grep -q '^sha512sums=' "$chroot_apkbuild"; then
+              echo "pmbootstrap generated checksums but could not copy APKBUILD back; installing it with sudo."
+              sudo install -m 644 "$chroot_apkbuild" "$PMAPORTS_DIR/device/testing/$package/APKBUILD"
+              return 0
+            fi
+
+            return 1
+          }
+
+          update_checksums "$KPKG"
           pmbootstrap -c "$PMB_CFG" -y --details-to-stdout build --arch="$ARCH" "$KPKG"
 
-          pmbootstrap -c "$PMB_CFG" -y --details-to-stdout checksum "$DPKG"
+          update_checksums "$DPKG"
           pmbootstrap -c "$PMB_CFG" -y --details-to-stdout build --arch="$ARCH" "$DPKG"
 
       - name: Build split rootfs and export boot.img + system.img
