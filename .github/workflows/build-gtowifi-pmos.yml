@@ -297,7 +297,12 @@ jobs:
             ${{ env.EXPORT_DIR }}/boot.img
             ${{ env.EXPORT_DIR }}/system.img
 
-      - name: Create GitHub Release with boot.img and system.img
+      - name: Compress system image for GitHub Release
+        run: |
+          gzip -1 -c "$EXPORT_DIR/system.img" > "$EXPORT_DIR/system.img.gz"
+          gzip -t "$EXPORT_DIR/system.img.gz"
+
+      - name: Create GitHub Release with boot.img and compressed system.img
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || format('pmos-gtowifi-{0}-r{1}', github.event.inputs.ui, github.run_number) }}
@@ -305,4 +310,4 @@ jobs:
           generate_release_notes: true
           files: |
             ${{ env.EXPORT_DIR }}/boot.img
-            ${{ env.EXPORT_DIR }}/system.img
+            ${{ env.EXPORT_DIR }}/system.img.gz
