@@ -67,6 +67,8 @@ jobs:
           mkdir -p "$KDIR"
 
           git clone --depth=1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "${RUNNER_TEMP}/kernel-src"
+          sed -i '/HOSTCFLAGS_sign-file.o += -I$(srctree)\/tools\/include\/uapi\//a HOSTCFLAGS_sign-file.o += -I$(srctree)/include/uapi/' \
+            "${RUNNER_TEMP}/kernel-src/scripts/Makefile"
           git -C "${RUNNER_TEMP}/kernel-src" archive --format=tar.gz \
             --prefix="linux_msm89x7-gtowifi-android-7.2.8-r21/" HEAD \
             > "$KDIR/$KPKG-7.2.8.tar.gz"
