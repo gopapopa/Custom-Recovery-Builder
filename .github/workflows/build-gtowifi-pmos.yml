@@ -194,6 +194,7 @@ jobs:
           ui = ${{ github.event.inputs.ui }}
           jobs = $(nproc)
           build_default_device_arch = True
+          mirror = http://mirror.postmarketos.org/postmarketos/
           EOF
           yes '' | pmbootstrap -c "$PMB_CFG" -y init
 
